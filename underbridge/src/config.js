@@ -45,6 +45,27 @@ export const config = {
     alphaCut: 5,
   },
 
+  // The AW-2, ARTWORLD's player, hovering in the mouth of the bridge just
+  // under the edge of the deck and turned to show the camera coming in the
+  // three-quarter view the renders use. See device.js.
+  device: {
+    model: '../assets/models/aw2.glb',
+    position: [-1.8, 0.4, 6.6],  // its base; at this scale it is 0.21 high
+    scale: 5,                    // it is 134 mm across in life
+    yaw: 34,                     // degrees
+    tilt: 18,                    // degrees its face leans out toward the mouth
+    sway: 0.45,                  // radians either side of that, slowly
+    swayRate: 0.15,
+    bob: 0.03,
+    reflection: 1.6,
+    light: 2.4,
+    discSpeed: 1,                // one turn every two seconds, playing
+    discEase: 0.8,               // seconds to come up to speed or run down
+    // What each of its four keys does, 1 to 4. The arrows and the space
+    // bar press the same keys.
+    keys: ['previous', 'play', 'next', 'stop'],
+  },
+
   // The bridge, measured in the baked scan. The tour is laid out against
   // these, so the camera stays where the scan holds up.
   place: {

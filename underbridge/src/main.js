@@ -42,11 +42,33 @@ const audio = createAudio(config.tracks, () => updateHint());
 
 let current = 0;
 
+// The AW-2's keys and the controls on screen are one set of controls: the
+// arrows and the space bar press the same keys a tap on the object does,
+// so the object always shows what the player is doing.
+const keyFor = (action) => config.device.keys.indexOf(action) + 1;
+
+function act(action){
+  if (action === 'previous') go(current - 1);
+  else if (action === 'next') go(current + 1);
+  else if (action === 'play'){ audio.toggle(); updateHint(); }
+  else if (action === 'stop'){
+    audio.element.pause();
+    audio.element.currentTime = 0;
+    updateHint();
+  }
+}
+
+function use(action){
+  const n = keyFor(action);
+  if (n && world.device) world.device.press(n);
+  act(action);
+}
+
 const ui = createUI({
   count: config.tracks.length,
-  onPrev: () => go(current - 1),
-  onNext: () => go(current + 1),
-  onToggle: () => { audio.toggle(); updateHint(); },
+  onPrev: () => use('previous'),
+  onNext: () => use('next'),
+  onToggle: () => use('play'),
   onSeek: (fraction) => {
     const el = audio.element;
     if (el.duration) el.currentTime = fraction * el.duration;
@@ -82,12 +104,20 @@ const look = { yaw: 0, pitch: 0, vYaw: 0, vPitch: 0 };
 const drag = { active: false, x: 0, y: 0, moved: 0 };
 let lastInput = -99;
 
+// A tap, as opposed to a drag, and whether playback had started when it
+// began. Read before start() runs on the same press.
+const tap = { x: 0, y: 0, t: 0, started: false };
+
 function onDown(e){
   drag.active = true;
   drag.x = e.clientX;
   drag.y = e.clientY;
   look.vYaw = 0;
   look.vPitch = 0;
+  tap.x = e.clientX;
+  tap.y = e.clientY;
+  tap.t = performance.now();
+  tap.started = audio.started;
 }
 
 function onMove(e){
@@ -106,10 +136,38 @@ function onMove(e){
   lastInput = performance.now() / 1000;
 }
 
-function onUp(){ drag.active = false; }
+// Which of the AW-2's keys is under a point on the screen, or 0.
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+function keyAt(x, y){
+  if (!world.device) return 0;
+  pointer.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+  raycaster.setFromCamera(pointer, camera);
+  return world.device.hit(raycaster.ray);
+}
+
+function onUp(e){
+  drag.active = false;
+  if (!e || e.type !== 'pointerup' || e.target !== canvas) return;
+  const still = Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 10;
+  const quick = performance.now() - tap.t < 450;
+  if (!still || !quick) return;
+  const n = keyAt(e.clientX, e.clientY);
+  if (!n) return;
+  // The very first tap of all starts the music whatever it lands on, so a
+  // key there only goes down; after that, a key does what it says.
+  if (!tap.started) world.device.press(n);
+  else use(config.device.keys[n - 1]);
+}
+
+function onHover(e){
+  if (drag.active || e.pointerType !== 'mouse' || e.target !== canvas) return;
+  canvas.style.cursor = keyAt(e.clientX, e.clientY) ? 'pointer' : '';
+}
 
 window.addEventListener('pointerdown', onDown);
 window.addEventListener('pointermove', onMove);
+window.addEventListener('pointermove', onHover);
 window.addEventListener('pointerup', onUp);
 window.addEventListener('pointercancel', onUp);
 
@@ -204,7 +262,8 @@ function renderFrame(t, shot){
   world.sky.position.copy(camera.position);
   camera.getWorldDirection(forward);
 
-  world.update(t, STILL_AUDIO, { vel: 0 }, forward);
+  // The disc turns in a clip, as if playing.
+  world.update(t, STILL_AUDIO, { vel: 0 }, forward, true);
 
   renderer.setRenderTarget(grade.target);
   renderer.clear();
@@ -231,9 +290,9 @@ const capture = {
   },
 };
 
-// The camera travels the tour in paths.js: in under the bridge, round,
-// deeper, back out along the posts, low at the mouth and away into the
-// field. The same named moves a
+// The camera travels the tour in paths.js: in to the AW-2, round it, back
+// into the bridge looking out at it, along the posts, low beneath it and
+// away into the field. The same named moves a
 // grab records, so the live site and a clip of it are one thing. Distance
 // along it is accumulated rather than read off the clock, so a track that
 // moves faster or slower changes the speed without jumping the camera.
@@ -297,7 +356,7 @@ function frame(){
 
   camera.getWorldDirection(forward);
   const reach = { vel: Math.min(1, drag.moved + levels.hit * 0.35) };
-  world.update(time, levels, reach, forward);
+  world.update(time, levels, reach, forward, audio.started && !audio.element.paused);
 
   const el = audio.element;
   if (ui.setPlayed) ui.setPlayed(el.duration ? el.currentTime / el.duration : 0);

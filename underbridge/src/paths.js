@@ -13,18 +13,23 @@ import { config } from './config.js';
 // --- the tour ------------------------------------------------------------
 // The scan is placed with the ground at y = 0 and the bridge running along
 // z: the deck ends at the mouth, toward +z, and the corridor under it runs
-// back toward -z beside a row of posts. The scan is good from the mouth to
-// a few metres in and thins out beyond, so the camera stays in that part.
-// Every move is laid out against `place` in config, so a re-placed or
-// re-measured scan moves the tour with it. Each move is a position and a
-// direction over its own progress s, 0 to 1, and u, its local seconds. The
-// tour plays them in order with a crossfade.
+// back toward -z beside a row of posts. The AW-2 hangs just inside the
+// mouth, and the tour is built round it: every move either looks at it or
+// ends looking at it, so the camera leaves it and always comes back.
+// Every move is laid out against `place` and `device` in config, so moving
+// either moves the tour with it. Each move is a position and a direction
+// over its own progress s, 0 to 1, and u, its local seconds. The tour
+// plays them in order with a crossfade.
 
 const P = config.place;
+const D = config.device;
 const TAU = Math.PI * 2;
 const lerp = (a, b, k) => a + (b - a) * k;
 const ease = (x) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c); };
 const wrap = (a) => a - TAU * Math.round(a / TAU);
+
+// The middle of the AW-2: its base, plus half its height at its scale.
+const C = [D.position[0], D.position[1] + 0.0208 * D.scale, D.position[2]];
 
 // Progress that slows in the middle, so a move lingers where it is best
 // rather than hurrying through.
@@ -48,63 +53,82 @@ function blend(a, b, w){
   };
 }
 
+// A point on a circle round the AW-2: angle a from straight out of the
+// mouth, radius r, height h above its middle. Looking at it from there,
+// the camera's yaw is a, so a move round it never turns the wrong way.
+const round = (a, r, h) => [C[0] + Math.sin(a) * r, C[1] + h, C[2] + Math.cos(a) * r];
+
+// Where moves hand over, shared so each starts where the last one ends.
+const FRONT = { a: 0.34, r: 1.45, h: 0.42 };     // close, in front, a little above
+const BEHIND = { a: -Math.PI, r: 1.1, h: 0.36 };  // the other side, the mouth beyond
+const FAR = [C[0] + 2.4, 1.7, P.mouth + 10];      // out in the field
+
 const moves = {
-  // In through the mouth at eye height, drifting a little from side to
-  // side, looking into the corridor.
-  enter: (s, u, lap) => {
-    const z = lerp(P.mouth + 3.5, P.mouth - 5, linger(s, -0.2));
-    const x = P.lane + Math.sin(u * 0.23 + lap * 1.7) * 0.25;
-    return aim([x, P.eye, z], [x + Math.sin(u * 0.11 + lap) * 0.8, P.eye * 0.9, z - 6], 74);
+  // In from the field toward the AW-2, slowing as it gets close.
+  approach: (s, u, lap) => {
+    const k = ease(linger(s, -0.15));
+    const end = round(FRONT.a, FRONT.r, FRONT.h);
+    const side = Math.sin(TAU * s) * 0.5 * Math.sin(lap * 1.9 + 0.4);
+    const pos = [lerp(FAR[0], end[0], k) + side, lerp(FAR[1], end[1], k), lerp(FAR[2], end[2], k)];
+    return aim(pos, [C[0], C[1] + 0.05 * (1 - k), C[2]], lerp(66, 58, k));
   },
 
-  // Under the deck, turning slowly all the way round: the posts, the
-  // underside of the deck, the light at the mouth, the corridor again.
-  turn: (s, u, lap) => {
-    const pos = [P.lane + 0.3, P.eye * 0.9, lerp(P.mouth - 5, P.mouth - 6.5, ease(s))];
-    const a = s * TAU;
-    const up = 0.15 + Math.sin(u * 0.21 + lap) * 0.25;
-    return aim(pos, [pos[0] - Math.sin(a) * 4, pos[1] + up * 4, pos[2] - Math.cos(a) * 4], 78);
+  // Round it, past the keys, to the far side. Lower and a little closer
+  // at the middle, so the keys pass near and the camera keeps under the
+  // dark ragged edge the scan has above that side.
+  orbit: (s, u, lap) => {
+    const k = linger(s, 0.35);
+    const a = lerp(FRONT.a, BEHIND.a, ease(k));
+    const r = lerp(FRONT.r, BEHIND.r, k) - Math.sin(Math.PI * k) * 0.2;
+    const h = lerp(FRONT.h, BEHIND.h, k) - Math.sin(Math.PI * k) * 0.1;
+    return aim(round(a, r, h), C, lerp(58, 62, k));
   },
 
-  // Further in, slowly, then turning to look back at the mouth. Looking
-  // ahead is held to the posts' side of the line, so the turn back always
-  // goes the same way round.
-  deeper: (s, u, lap) => {
-    const z = lerp(P.mouth - 6.5, P.deep, linger(s, 0.3));
-    const pos = [P.lane, P.eye, z];
-    const ahead = aim(pos, [P.lane + 1.6, P.eye * 0.9, z - 6], 74);
-    const back = aim(pos, [P.lane, P.deck * 0.5, P.mouth + 2], 70);
-    return blend(ahead, back, ease((s - 0.6) / 0.4));
+  // Backing away into the bridge, still looking at it, until it is small
+  // against the light at the mouth and the deck closes over the frame.
+  inside: (s, u, lap) => {
+    const k = ease(linger(s, 0.2));
+    const near = round(BEHIND.a, BEHIND.r, BEHIND.h);
+    const far = [P.lane, P.eye, P.mouth - 5];
+    const pos = near.map((v, i) => lerp(v, far[i], k));
+    return aim(pos, [C[0], C[1] + 0.15 * k, C[2]], lerp(62, 70, k));
   },
 
-  // Back out along the row of posts, close, reading them as they pass.
+  // Back out along the row of posts, close, reading them as they pass, and
+  // finding it again at the end.
   posts: (s, u, lap) => {
-    const z = lerp(P.deep + 0.5, P.mouth - 1.5, ease(s));
-    const x = P.posts - 0.45;
-    return aim([x, P.eye * 0.9, z], [P.posts + 0.4, P.eye * 0.75, z + 2.2], 70);
+    const z = lerp(P.mouth - 5, P.mouth - 1.5, ease(s));
+    const pos = [P.posts - 0.45, lerp(P.eye, P.eye * 0.9, s), z];
+    const along = aim(pos, [P.posts + 0.4, P.eye * 0.75, z + 2.2], 70);
+    const at = aim(pos, C, 64);
+    return blend(along, at, ease((s - 0.55) / 0.45));
   },
 
-  // Low to the ground at the mouth, looking up at the edge of the deck and
-  // the field over it.
+  // Down under it, close to the ground, looking up at its underside with
+  // the deck above.
   low: (s, u, lap) => {
     const k = ease(s);
-    const z = lerp(P.mouth - 1.5, P.mouth + 1.5, k);
-    const pos = [lerp(P.posts - 0.45, P.lane, k), lerp(P.eye * 0.9, P.low, k), z];
-    return aim(pos, [pos[0] + 0.5, P.deck * 1.6, z + 3], 80);
+    const from = [P.posts - 0.45 - C[0], C[2] - (P.mouth - 1.5)];
+    const a = lerp(Math.atan2(from[0], -from[1]), 0.42, k);
+    const r = lerp(Math.hypot(from[0], from[1]), 0.95, k);
+    const y = lerp(P.eye * 0.9, P.low, k);
+    const pos = round(a, r, y - C[1]);
+    return aim(pos, [C[0], C[1] + 0.05, C[2]], lerp(64, 74, k));
   },
 
-  // Out into the field, far enough that the bridge sits small in it, then
-  // turning to look back at it and coming in to the mouth. Looking ahead
-  // is held to one side, so the turn back always goes the same way round.
+  // Out into the field, rising, looking back at it the whole way, until the
+  // bridge sits small in the field and the AW-2 is a point in its mouth.
   away: (s, u, lap) => {
-    const out = 0.5 - 0.5 * Math.cos(TAU * s);
-    const z = lerp(P.mouth + 1.5, P.mouth + 3.5, s) + out * 14;
-    const y = lerp(P.low, P.eye, ease(s)) + out * 2.5;
-    const x = P.lane + out * Math.sin(lap * 2.1 + 0.6) * 2;
-    const pos = [x, y, z];
-    const ahead = aim(pos, [x - 2, y + 0.6, z + 8], 70);
-    const back = aim(pos, [P.posts, P.deck * 0.5, P.mouth - 4], 66);
-    return blend(ahead, back, ease((s - 0.25) / 0.3));
+    const k = ease(linger(s, -0.25));
+    const from = round(0.42, 0.95, P.low - C[1]);
+    const swing = Math.sin(Math.PI * k) * (1.2 + 0.8 * Math.sin(lap * 2.3 + 1.1));
+    const pos = [
+      lerp(from[0], FAR[0], k) + swing,
+      lerp(from[1], FAR[1], k) + Math.sin(Math.PI * k) * 0.8,
+      lerp(from[2], FAR[2], k) + Math.sin(Math.PI * k) * 2,
+    ];
+    // Ends where approach begins.
+    return aim(pos, [C[0], C[1] + 0.25 * k, C[2]], lerp(74, 64, k));
   },
 };
 
@@ -112,12 +136,12 @@ const moves = {
 // one left off, facing about the same way, and the crossfade covers the
 // difference.
 const TOUR = [
-  { move: 'enter',  seconds: 16 },
-  { move: 'turn',   seconds: 24 },
-  { move: 'deeper', seconds: 14 },
-  { move: 'posts',  seconds: 16 },
-  { move: 'low',    seconds: 12 },
-  { move: 'away',   seconds: 24 },
+  { move: 'approach', seconds: 16 },
+  { move: 'orbit',    seconds: 22 },
+  { move: 'inside',   seconds: 18 },
+  { move: 'posts',    seconds: 16 },
+  { move: 'low',      seconds: 14 },
+  { move: 'away',     seconds: 26 },
 ];
 const BLEND = 4;     // seconds each move overlaps the next
 

@@ -56,6 +56,22 @@ run offline and not shipped:
 splats were both tried and dropped: the underside of the deck is made of
 large, soft splats, and each took it out.
 
+## AW-2
+
+`assets/models/aw2.glb` is the AW-2, ARTWORLD's player, the central object
+in the underbridge world. Its source is `models/aw2-cutout.glb` from the
+`aw2-viewer` package: the version with the disc showing through the top,
+chosen over the glass-only one because the disc turns while music plays.
+Who modelled it is not recorded here yet.
+
+Baked with the glTF-Transform and meshoptimizer libraries: deduplicated,
+pruned, colour atlas to 2048px WebP, normal and metal-roughness maps to
+1024px WebP, reordered, quantised and meshopt compressed. 11.9MB down to
+2.7MB. Node names and the five animation clips (`disc_spin` and one press
+per key) are kept, since the page drives them. The viewer's studio
+lighting is rebuilt in `underbridge/src/device.js` rather than shipped as
+an image.
+
 ## Splat renderer
 
 `vendor/gaussian-splats-3d/` is GaussianSplats3D 0.4.7 by Mark Kellogg

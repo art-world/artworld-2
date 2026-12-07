@@ -1,5 +1,6 @@
-// The world. Two things in it: a field that closes around the viewer, and
-// the scan of the underside of a bridge standing in the middle of it.
+// The world. Three things in it: a field that closes around the viewer,
+// the scan of the underside of a bridge standing in the middle of it, and
+// the AW-2 hovering in the bridge's mouth.
 //
 // The field is its own light, as in the inside world. The scan is a
 // Gaussian splat: a cloud of soft, coloured, semi-transparent blobs that
@@ -7,10 +8,19 @@
 // the field, so the field shows through wherever the scan runs out.
 
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { DropInViewer, LogLevel, SceneRevealMode } from 'gaussian-splats-3d';
 import { skyFragment, skyVertex } from './shaders.js';
+import { createDevice } from './device.js';
 
 export async function buildWorld(renderer, config, onProgress){
+  // Two downloads, one bar: each counts for half.
+  const parts = { scan: 0, device: 0 };
+  const progress = (name, fraction) => {
+    parts[name] = Math.max(parts[name], Math.min(1, fraction));
+    if (onProgress) onProgress((parts.scan + parts.device) / 2);
+  };
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x000000);
 
@@ -68,22 +78,37 @@ export async function buildWorld(renderer, config, onProgress){
     THREE.MathUtils.degToRad(cfg.rotation[2]),
     'XYZ'
   ));
-  try {
-    await scan.addSplatScene(cfg.model, {
-      showLoadingUI: false,
-      progressiveLoad: false,
-      position: cfg.position,
-      rotation: turn.toArray(),
-      scale: [cfg.scale, cfg.scale, cfg.scale],
-      splatAlphaRemovalThreshold: cfg.alphaCut,
-      onProgress: (percent) => { if (onProgress) onProgress(percent / 100); },
-    });
-    scene.add(scan);
-  } catch (err) {
+  // The splat library hands back a promise of its own that has no
+  // finally, so it is wrapped in a real one.
+  const scanReady = Promise.resolve(scan.addSplatScene(cfg.model, {
+    showLoadingUI: false,
+    progressiveLoad: false,
+    position: cfg.position,
+    rotation: turn.toArray(),
+    scale: [cfg.scale, cfg.scale, cfg.scale],
+    splatAlphaRemovalThreshold: cfg.alphaCut,
+    onProgress: (percent) => progress('scan', percent / 100),
+  })).then(() => { scene.add(scan); }).catch((err) => {
     // The field and the player still work without it.
     console.warn(`scan not available (${cfg.model})`, err);
-  }
-  if (onProgress) onProgress(1);
+  }).finally(() => progress('scan', 1));
+
+  // --- the AW-2 -----------------------------------------------------------
+  // Meshopt compressed, like the kiosk. The decoder is vendored with Three.
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  let device = null;
+  const deviceReady = loader.loadAsync(config.device.model, (e) => {
+    if (e.total) progress('device', e.loaded / e.total);
+  }).then((gltf) => {
+    device = createDevice(gltf, config.device, renderer);
+    scene.add(device.group);
+  }).catch((err) => {
+    // Without it the world plays as it did before the AW-2 came in.
+    console.warn(`AW-2 not available (${config.device.model})`, err);
+  }).finally(() => progress('device', 1));
+
+  await Promise.all([scanReady, deviceReady]);
 
   let current = { detail: 0.4 };
   function setScene(next){ current = Object.assign({}, current, next || {}); }
@@ -93,7 +118,8 @@ export async function buildWorld(renderer, config, onProgress){
     sky.material.needsUpdate = true;
   }
 
-  function update(time, audio, pointer, look){
+  // `playing` turns the AW-2's disc.
+  function update(time, audio, pointer, look, playing = false){
     const k = config.field.react;
     shared.uTime.value = time;
     shared.uLevel.value = audio.level * k;
@@ -106,11 +132,12 @@ export async function buildWorld(renderer, config, onProgress){
     shared.uReach.value = moved * v.reach;
     shared.uFlow.value = v.flow + audio.hit * v.flowHit + moved * v.flowReach;
     shared.uDetail.value = current.detail;
+    if (device) device.update(time, playing);
   }
 
   // Where in the field this visitor's world sits. Set once, from their
   // connection, and never stored anywhere.
   function setOrigin(x, y){ shared.uOrigin.value.set(x, y); }
 
-  return { scene, sky, scan, setShader, setScene, setOrigin, update, shared };
+  return { scene, sky, scan, device, setShader, setScene, setOrigin, update, shared };
 }
