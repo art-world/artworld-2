@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>ARTWORLD</title>
+  <style>
+    @font-face {
+      font-family: "Satoshi";
+      src: url("../vendor/fonts/Satoshi-Variable.ttf") format("truetype");
+      font-weight: 100 99999;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'VT323';
+      src: url('../vendor/fonts/VT323-Regular.woff2') format('woff2');
+      font-display: swap;
+    }
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      color: #e8e8e8;
+      font-family: 'VT323', ui-monospace, monospace;
+      font-size: 20px;
+      background: #000;
+    }
+    #view {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    #view:active { cursor: grabbing; }
+
+    #hint {
+      position: fixed;
+      left: 0; right: 0;
+      top: calc(24px + env(safe-area-inset-top));
+      text-align: center;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      opacity: 0.6;
+      pointer-events: none;
+      transition: opacity 0.6s;
+    }
+    body.loading #hint { opacity: 0.35; }
+
+    #pick {
+      position: fixed;
+      z-index: 10000;
+      left: calc(16px + env(safe-area-inset-left));
+      top: calc(16px + env(safe-area-inset-top));
+      display: flex;
+      gap: 6px;
+    }
+    #pick button {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      width: 2em;
+      padding: 2px 0;
+      opacity: 0.55;
+      cursor: pointer;
+    }
+    #pick button.on { opacity: 1; border-color: rgba(255, 255, 255, 0.7); }
+    #pick button:hover { background: rgba(255, 255, 255, 0.12); }
+
+    #bar {
+      position: fixed;
+      left: 16px; right: 16px;
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      max-width: 640px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 14px;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      transform: translateY(140%);
+      opacity: 0;
+      transition: transform 0.5s ease, opacity 0.5s ease;
+    }
+    body.playing-started #bar { transform: none; opacity: 1; }
+
+    #bar button, #bar a {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      padding: 2px 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    #bar button:hover, #bar a:hover { background: rgba(255, 255, 255, 0.12); }
+    #toggle { min-width: 4.6em; }
+    #title { white-space: nowrap; min-width: 2.2em; }
+    #time { white-space: nowrap; opacity: 0.6; font-variant-numeric: tabular-nums; }
+
+    #seek {
+      flex: 1;
+      min-width: 40px;
+      appearance: none;
+      -webkit-appearance: none;
+      height: 18px;
+      background: transparent;
+      cursor: pointer;
+    }
+    #seek::-webkit-slider-runnable-track { height: 2px; background: rgba(255, 255, 255, 0.3); }
+    #seek::-moz-range-track { height: 2px; background: rgba(255, 255, 255, 0.3); }
+    #seek::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 10px; height: 14px;
+      margin-top: -6px;
+      background: #e8e8e8;
+      border: 0;
+    }
+    #seek::-moz-range-thumb { width: 10px; height: 14px; background: #e8e8e8; border: 0; border-radius: 0; }
+
+    @media (max-width: 480px) {
+      #bar { gap: 10px; padding: 8px 10px; }
+      #time { display: none; }
+    }
+
+    /* Release 1, as it was: its style.css and inline styles, kept to its
+       own layer. */
+    [hidden] { display: none !important; }
+    body.one #hint, body.one #bar { display: none; }
+    #one {
+      position: fixed;
+      inset: 0;
+      z-index: 5000;
+      background-color: black;
+      font-family: "Satoshi", sans-serif;
+      font-weight: 100;
+      font-style: normal;
+      animation: one-in 0.6s ease;
+    }
+    @keyframes one-in { from { opacity: 0; } to { opacity: 1; } }
+    #one .loadingScreen {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.95);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: "Satoshi", sans-serif;
+      font-weight: 100;
+      font-size: 1.5em;
+      z-index: 9999;
+    }
+    #one .loadingScreen > div,
+    #one .loadingPercentage {
+      font-weight: 100;
+      font-size: 1.5em;
+      background: linear-gradient(
+        120deg,
+        #ffffff 0%,
+        #bbbbbb 20%,
+        #d1d1d1 40%,
+        #f0f0f0 50%,
+        #aaaaaa 60%,
+        #ffffff 80%,
+        #c0c0c0 100%
+      );
+      background-clip: text;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      color: transparent;
+      text-align: center;
+      max-width: 90%;
+      margin: 0.2em 0;
+    }
+    #one .container {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+    #one .nowPlayingContainer {
+      display: none;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      color: #ccc;
+      padding: 12px 20px;
+      font: inherit;
+      font-size: 14px;
+      text-align: left;
+      z-index: 1000;
+      box-sizing: content-box;
+    }
+    #one .nowPlayingText { margin-bottom: 8px; }
+    #one .progressTrack {
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    #one .progressBar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #aaa, #888);
+      transition: width 0.2s ease-out;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../vendor/three/build/three.module.js",
+        "three/addons/": "../vendor/three/examples/jsm/",
+        "gaussian-splats-3d": "../vendor/gaussian-splats-3d/gaussian-splats-3d.module.js"
+      }
+    }
+  </script>
+</head>
+<body class="loading">
+  <canvas id="view"></canvas>
+  <div id="hint">loading</div>
+  <nav id="pick" aria-label="which player"></nav>
+
+  <!-- Release 1, as it was. Shown when 1 is picked; see src/one.js. -->
+  <div id="one" hidden>
+    <div class="loadingScreen"></div>
+    <div class="container"></div>
+    <div class="nowPlayingContainer">
+      <div class="nowPlayingText">Now playing: Artworld – Alpina</div>
+      <div class="progressTrack">
+        <div class="progressBar"></div>
+      </div>
+    </div>
+    <a
+      class="downloadAudio"
+      href="../assets/audio/ARTWORLD - M4 _ ALPINA.zip"
+      download="ARTWORLD - M4 _ ALPINA.zip"
+      style="display:none;"
+    ></a>
+  </div>
+
+  <div id="bar">
+    <button id="toggle" type="button">pause</button>
+    <span id="title"></span>
+    <input id="seek" type="range" min="0" max="1000" value="0" aria-label="position in track" />
+    <span id="time">0:00</span>
+    <a id="buy" target="_blank" rel="noopener">buy</a>
+  </div>
+
+  <!-- For the first release's videos, which stream as HLS. -->
+  <script src="../vendor/hls/hls.min.js"></script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
