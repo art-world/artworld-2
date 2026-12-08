@@ -1,6 +1,6 @@
 // Both releases on one page, never both at once. You arrive at the AW-2 in
-// the mouth of the bridge; the Walkman from the first release hangs off in
-// the dark further in. Pick 1, or tap it, and the AW-2 goes off into the
+// the field, as in the player; the Walkman from the first release hangs off
+// in it further back. Pick 1, or tap it, and the AW-2 goes off into the
 // dark before the Walkman comes over, and then you are in the first
 // release exactly as it was: its own page, its own world (see one.js).
 // Pick 2 and it comes back here, and the AW-2 comes back over.
@@ -17,7 +17,7 @@ import { createDevice } from './device.js';
 import { createWalkman } from './walkman.js';
 import { createOne } from './one.js';
 import { createGrade } from './grade.js';
-import { DropInViewer, LogLevel, SceneRevealMode } from 'gaussian-splats-3d';
+import { skyFragment, skyVertex } from './shaders.js';
 
 const canvas = document.getElementById('view');
 const hint = document.getElementById('hint');
@@ -43,26 +43,42 @@ const camera = new THREE.PerspectiveCamera(config.view.fov, 1, 0.01, 500);
 // Everything is drawn into the grade's target and comes out grey.
 const grade = createGrade(renderer, config.grade);
 
-// The players are drawn in a pass of their own, over the bridge. The scan's
-// soft splats blend over anything in the same pass, and nothing should come
-// between the visitor and the thing in front of them.
+// The players are drawn in a pass of their own, over the field, so nothing
+// in it ever comes between the visitor and the thing in front of them.
 const front = new THREE.Scene();
 
-// The scan around them. Loaded alongside the players and shown when it
-// lands; they work without it.
-const scan = new DropInViewer({
-  sharedMemoryForWorkers: false,
-  sphericalHarmonicsDegree: 0,
-  dynamicScene: false,
-  freeIntermediateSplatData: true,
-  sceneRevealMode: SceneRevealMode.Instant,
-  logLevel: LogLevel.None,
-});
-Promise.resolve(scan.addSplatScene(config.scan.model, {
-  showLoadingUI: false,
-  progressiveLoad: false,
-  splatAlphaRemovalThreshold: config.scan.alphaCut,
-})).then(() => scene.add(scan)).catch((err) => console.warn('scan not available', err));
+// The field, as in underbridge, held at a steady level: nothing here
+// listens to the music, so it moves on its own.
+const field = {
+  uTime:   { value: 0 },
+  uLevel:  { value: 0.2 },
+  uBass:   { value: 0.2 },
+  uTreble: { value: 0.15 },
+  uHit:    { value: 0 },
+  uGain:   { value: config.field.gain },
+  uLook:   { value: new THREE.Vector3(0, 0, -1) },
+  uReach:  { value: 0 },
+  uFlow:   { value: config.field.flow },
+  uDetail: { value: config.field.detail },
+  uOrigin: { value: new THREE.Vector2() },
+};
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(200, 48, 32),
+  new THREE.ShaderMaterial({
+    vertexShader: skyVertex,
+    fragmentShader: skyFragment(config.field.first),
+    uniforms: field,
+    side: THREE.BackSide,
+    depthWrite: false,
+    toneMapped: false,
+  })
+);
+sky.frustumCulled = false;
+scene.add(sky);
+function setField(name){
+  sky.material.fragmentShader = skyFragment(name);
+  sky.material.needsUpdate = true;
+}
 
 // ---------------------------------------------------------------- players
 const AT = new THREE.Vector3(...config.at);
@@ -77,7 +93,7 @@ const players = config.players.map((cfg, i) => {
   return { cfg, i, holder, rest, device: null, near: i === config.first ? 1 : 0 };
 });
 
-let here = config.first;        // the one in the mouth, or arriving there
+let here = config.first;        // the one in front of you, or arriving there
 let swap = null;                // { from, to, t } while they change over
 
 // The first release, as it was, in a layer of its own over this one.
@@ -192,6 +208,7 @@ function select(i){
     return;
   }
   current = i;
+  if (tracks()[i].field) setField(tracks()[i].field);
   audio.src = tracks()[i].src;
   audio.play().catch(() => {});
   titleEl.textContent = tracks()[i].title;
@@ -245,7 +262,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // ---------------------------------------------------------------- handling
-// The camera goes round the one that is here through the scan, always
+// The camera goes round the one that is here, always
 // looking at it, so it stays in the middle of the shot.
 const v = config.view;
 const from = new THREE.Vector3(...v.from).normalize();
@@ -409,9 +426,9 @@ function frame(){
     Math.sin(pitch),
     Math.cos(yaw) * Math.cos(pitch),
   ).multiplyScalar(distance).add(AT);
-  // Never under the ground.
-  camera.position.y = Math.max(camera.position.y, v.floor);
   camera.lookAt(AT);
+  sky.position.copy(camera.position);
+  field.uTime.value = time;
 
   for (const p of players){
     place(p, time);
@@ -428,6 +445,6 @@ function frame(){
   renderer.render(scene, camera);
   renderer.clearDepth();
   renderer.render(front, camera);
-  grade.render(time, 0.2);
+  grade.render(time, field.uLevel.value);
 }
 requestAnimationFrame(frame);

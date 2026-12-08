@@ -1,5 +1,5 @@
 // The first release, as it was. This is release 1's own script.js, moved
-// into a module so it can sit beside the bridge and be switched to: the
+// into a module so it can sit beside the AW-2 and be switched to: the
 // same model, scale, lights, environment, camera and controls, the same
 // buttons doing the same things, the same videos on the screen, the same
 // loading screen and now playing bar. Nothing is graded or added.
