@@ -1,0 +1,260 @@
+// The player on its own. Four keys, four tunes. Press a key and its tune
+// plays; a bar comes up with play and pause, a way to skip through, and
+// where to buy it. Drag to turn the AW-2 over in your hands, two fingers
+// (or a right or shift drag) to twist it, pinch or scroll to bring it
+// closer.
+
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { config } from './config.js';
+import { createDevice } from './device.js';
+
+const canvas = document.getElementById('view');
+const hint = document.getElementById('hint');
+const toggleEl = document.getElementById('toggle');
+const titleEl = document.getElementById('title');
+const seekEl = document.getElementById('seek');
+const timeEl = document.getElementById('time');
+document.getElementById('buy').href = config.buy;
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// The AW-2's materials tone map and encode in their own shaders (see
+// device.js), so the renderer adds nothing on top.
+renderer.toneMapping = THREE.NoToneMapping;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(config.view.fov, 1, 0.01, 50);
+
+// What the visitor turns. The AW-2 sits inside it at its own fixed angle.
+const pivot = new THREE.Group();
+pivot.rotation.set(config.start.pitch, config.start.yaw, config.start.roll);
+scene.add(pivot);
+
+let device = null;
+let keyCount = 0;
+const loader = new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder);
+loader.loadAsync(config.device.model).then((gltf) => {
+  device = createDevice(gltf, config.device, renderer);
+  pivot.add(device.group);
+  keyCount = Math.min(4, config.tracks.length);
+  document.body.classList.remove('loading');
+  hint.textContent = 'press a key';
+}).catch((err) => {
+  console.error(err);
+  hint.textContent = 'the player did not load. reload the page to try again';
+});
+
+// --------------------------------------------------------------- playback
+const audio = new Audio();
+audio.preload = 'auto';
+let current = -1;
+
+function fmt(s){
+  if (!isFinite(s)) return '0:00';
+  const m = Math.floor(s / 60);
+  return m + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+}
+
+function select(i){
+  if (i < 0 || i >= keyCount) return;
+  if (device) device.press(i + 1);
+  if (i === current){
+    audio.currentTime = 0;
+    audio.play().catch(() => {});
+    return;
+  }
+  current = i;
+  audio.src = config.tracks[i].src;
+  audio.play().catch(() => {});
+  titleEl.textContent = config.tracks[i].title;
+  document.body.classList.add('playing-started');
+  hint.style.opacity = '0';
+}
+
+function toggle(){
+  if (current < 0) return;
+  if (audio.paused) audio.play().catch(() => {});
+  else audio.pause();
+}
+
+audio.addEventListener('play', () => { toggleEl.textContent = 'pause'; });
+audio.addEventListener('pause', () => { toggleEl.textContent = 'play'; });
+audio.addEventListener('ended', () => select((current + 1) % keyCount));
+
+toggleEl.addEventListener('click', toggle);
+
+let seeking = false;
+seekEl.addEventListener('input', () => {
+  seeking = true;
+  if (audio.duration) timeEl.textContent = fmt(seekEl.value / 1000 * audio.duration);
+});
+seekEl.addEventListener('change', () => {
+  if (audio.duration) audio.currentTime = seekEl.value / 1000 * audio.duration;
+  seeking = false;
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.target === seekEl) return;
+  const n = Number(e.key);
+  if (n >= 1 && n <= keyCount) select(n - 1);
+  else if (e.code === 'Space'){ e.preventDefault(); toggle(); }
+});
+
+// ---------------------------------------------------------------- handling
+// Every pointer on the canvas, by id, so two fingers can twist and pinch.
+const pointers = new Map();
+const spin = { x: 0, y: 0, z: 0 };      // radians a frame, left over from a flick
+let zoom = 1;
+let lastTouch = -99;
+let lastMove = 0;
+let tap = null;
+const axisX = new THREE.Vector3(1, 0, 0);
+const axisY = new THREE.Vector3(0, 1, 0);
+const axisZ = new THREE.Vector3(0, 0, 1);
+const q = new THREE.Quaternion();
+
+// Turned about the screen's own axes, so dragging right always turns the
+// near side right, whichever way up it is.
+function turn(ax, ay, az){
+  if (ax){ q.setFromAxisAngle(axisX, ax); pivot.quaternion.premultiply(q); }
+  if (ay){ q.setFromAxisAngle(axisY, ay); pivot.quaternion.premultiply(q); }
+  if (az){ q.setFromAxisAngle(axisZ, az); pivot.quaternion.premultiply(q); }
+}
+
+function pair(){
+  const [a, b] = [...pointers.values()];
+  return {
+    angle: Math.atan2(b.y - a.y, b.x - a.x),
+    dist: Math.hypot(b.x - a.x, b.y - a.y),
+    x: (a.x + b.x) / 2, y: (a.y + b.y) / 2,
+  };
+}
+let last2 = null;
+
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, twist: e.button === 2 || e.shiftKey });
+  spin.x = spin.y = spin.z = 0;
+  lastTouch = performance.now() / 1000;
+  tap = pointers.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+  if (pointers.size === 2) last2 = pair();
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  const p = pointers.get(e.pointerId);
+  if (!p){
+    if (e.pointerType === 'mouse') canvas.style.cursor = keyAt(e.clientX, e.clientY) ? 'pointer' : '';
+    return;
+  }
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  p.x = e.clientX; p.y = e.clientY;
+  lastMove = performance.now();
+  lastTouch = performance.now() / 1000;
+  const v = config.view;
+
+  if (pointers.size === 2){
+    const now = pair();
+    const da = Math.atan2(Math.sin(now.angle - last2.angle), Math.cos(now.angle - last2.angle));
+    spin.z = -da * v.twist;
+    turn(0, 0, spin.z);
+    zoom = THREE.MathUtils.clamp(zoom * last2.dist / Math.max(1, now.dist), v.zoomMin, v.zoomMax);
+    last2 = now;
+    return;
+  }
+  if (p.twist){
+    // A right or shift drag twists it about the line of sight: across the
+    // screen, the way a hand would turn a dial.
+    spin.z = -dx * v.turn * v.twist;
+    spin.x = spin.y = 0;
+    turn(0, 0, spin.z);
+    return;
+  }
+  spin.y = dx * v.turn;
+  spin.x = dy * v.turn;
+  turn(spin.x, spin.y, 0);
+});
+
+function release(e){
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) last2 = null;
+  // Held still before letting go: no flick.
+  if (performance.now() - lastMove > 80) spin.x = spin.y = spin.z = 0;
+  if (!tap || e.type !== 'pointerup') return;
+  const still = Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 8;
+  const quick = performance.now() - tap.t < 400;
+  tap = null;
+  if (!still || !quick) return;
+  spin.x = spin.y = spin.z = 0;
+  const n = keyAt(e.clientX, e.clientY);
+  if (n) select(n - 1);
+}
+canvas.addEventListener('pointerup', release);
+canvas.addEventListener('pointercancel', release);
+
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const v = config.view;
+  zoom = THREE.MathUtils.clamp(zoom * Math.exp(e.deltaY * 0.001), v.zoomMin, v.zoomMax);
+}, { passive: false });
+
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+function keyAt(x, y){
+  if (!device) return 0;
+  ndc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const n = device.hit(raycaster.ray);
+  return n <= keyCount ? n : 0;
+}
+
+// ------------------------------------------------------------------ frame
+let fitted = 2;
+function resize(){
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  // Far enough back that it fits the narrower side of the screen.
+  const half = Math.tan(THREE.MathUtils.degToRad(config.view.fov / 2));
+  fitted = config.view.fit / (2 * half * Math.min(1, camera.aspect));
+}
+window.addEventListener('resize', resize);
+resize();
+
+const clock = new THREE.Clock();
+let distance = fitted;
+
+function frame(){
+  const time = clock.getElapsedTime();
+  const v = config.view;
+
+  if (pointers.size === 0){
+    // A flick keeps going for a moment, then settles.
+    if (Math.abs(spin.x) + Math.abs(spin.y) + Math.abs(spin.z) > 1e-5){
+      turn(spin.x, spin.y, spin.z);
+      spin.x *= v.damping; spin.y *= v.damping; spin.z *= v.damping;
+    } else if (performance.now() / 1000 - lastTouch > v.idle){
+      turn(0, v.drift / 60, 0);
+    }
+  }
+
+  distance += (fitted * zoom - distance) * 0.12;
+  camera.position.set(0, 0, distance);
+  camera.lookAt(0, 0, 0);
+
+  if (device) device.update(time, current >= 0 && !audio.paused);
+
+  if (!seeking && audio.duration){
+    seekEl.value = String(Math.round(audio.currentTime / audio.duration * 1000));
+    timeEl.textContent = fmt(audio.currentTime);
+  }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
