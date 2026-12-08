@@ -1,7 +1,7 @@
 // The Walkman from the first release, as it is seen from here: a thing
 // off in the field, lit by the same studio as the AW-2 and graded the
-// same. Pulled over, it gives way to the first release itself, as it was
-// (see one.js). Same model, the release's own files.
+// same. Pulled over, the page goes to the first release itself. Same
+// model, the release's own files.
 
 import * as THREE from 'three';
 import { studio, forDisplay } from './device.js';

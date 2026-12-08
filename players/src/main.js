@@ -1,9 +1,8 @@
-// Both releases on one page, never both at once. You arrive at the AW-2 in
-// the field, as in the player; the Walkman from the first release hangs off
-// in it further back. Pick 1, or tap it, and the AW-2 goes off into the
-// dark before the Walkman comes over, and then you are in the first
-// release exactly as it was: its own page, its own world (see one.js).
-// Pick 2 and it comes back here, and the AW-2 comes back over.
+// The AW-2 in the field, as in the player, with the Walkman from the first
+// release hanging off in it further back. The Walkman is a way out: pick 1,
+// or tap it, and the AW-2 goes off into the dark, the Walkman comes over,
+// and then the page goes to the first release itself, where it has always
+// been. Nothing of it runs here.
 //
 // Here: drag to go round the AW-2, pinch or scroll to go closer or
 // further. Its four keys pick its four tunes, and a bar comes up with play
@@ -15,7 +14,6 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { config } from './config.js';
 import { createDevice } from './device.js';
 import { createWalkman } from './walkman.js';
-import { createOne } from './one.js';
 import { createDancers } from './dancers.js';
 import { createGrade } from './grade.js';
 import { skyFragment, skyVertex } from './shaders.js';
@@ -97,9 +95,7 @@ const players = config.players.map((cfg, i) => {
 let here = config.first;        // the one in front of you, or arriving there
 let swap = null;                // { from, to, t } while they change over
 
-// The first release, as it was, in a layer of its own over this one.
-const one = createOne(document.getElementById('one'));
-let away = false;               // true while the first release is shown
+let leaving = false;            // on the way to the first release
 
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
@@ -148,43 +144,46 @@ function place(p, time){
 }
 
 // ----------------------------------------------------------------- choosing
-function showPick(){
-  for (const b of pickEl.querySelectorAll('button')){
-    b.classList.toggle('on', Number(b.dataset.i) === here);
-  }
-}
-pickEl.innerHTML = config.players
-  .map((p, i) => `<button type="button" data-i="${i}">${p.name}</button>`).join('');
+// 2 is where you are. 1 is a link to the first release: a plain one, so
+// it opens in a new tab like any other, but followed here the Walkman
+// comes over first.
+pickEl.innerHTML = config.players.map((p, i) => p.link
+  ? `<a href="${p.link}" data-i="${i}">${p.name}</a>`
+  : `<span class="on">${p.name}</span>`).join('');
 pickEl.addEventListener('click', (e) => {
-  const b = e.target.closest('button');
-  if (b) pull(Number(b.dataset.i));
+  const a = e.target.closest('a');
+  if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+  e.preventDefault();
+  pull(Number(a.dataset.i));
 });
-showPick();
 
-// Bring player i over. The one that is here goes first, its music with it.
-// Coming back from the first release, its page goes and the Walkman is
-// here again, to go off into the dark before the AW-2 comes back over.
+// Bring the Walkman over. The AW-2 goes first, its music with it.
 function pull(i){
-  if (i === here || swap) return;
+  if (i === here || swap || leaving) return;
   stop();
-  if (away){
-    one.leave();
-    away = false;
-    document.body.classList.remove('one');
-  }
+  leaving = true;
   swap = { from: here, to: i, t: 0 };
   here = i;
-  showPick();
   hint.style.opacity = '0';
 }
 
-// Once the Walkman has arrived, its own world takes over.
+// Once it has arrived, go.
 function arrived(){
-  if (players[here].cfg.kind !== 'walkman') return;
-  away = true;
-  document.body.classList.add('one');
-  one.enter();
+  if (!leaving) return;
+  window.location.href = players[here].cfg.link;
 }
+
+// Back from the first release, the page may come back as it was left, with
+// the Walkman in front. Put the AW-2 back.
+window.addEventListener('pageshow', (e) => {
+  if (!e.persisted) return;
+  leaving = false;
+  swap = null;
+  here = config.first;
+  for (const p of players) p.near = p.i === here ? 1 : 0;
+  hint.textContent = players[here].cfg.hint;
+  hint.style.opacity = '';
+});
 
 // --------------------------------------------------------------- playback
 const audio = new Audio();
@@ -362,7 +361,7 @@ const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const box = new THREE.Box3();
 function target(x, y){
-  if (swap || away) return null;
+  if (swap || leaving) return null;
   ndc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
   const p = players[here];
@@ -400,9 +399,6 @@ let lastTime = 0;
 
 function frame(){
   requestAnimationFrame(frame);
-  // While the first release is shown this world holds still and draws
-  // nothing.
-  if (away) return;
   const time = clock.getElapsedTime();
   const dt = Math.min(0.1, time - lastTime);
   lastTime = time;

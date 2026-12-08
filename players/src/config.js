@@ -1,16 +1,15 @@
-// Both releases on one page, as data. The AW-2 is in front of you in the
-// field, as in the player; the Walkman from the first release hangs off in
-// it further back, and can be pulled over, which takes you into the first
-// release as it was. Never both at once: one goes before the other comes.
+// The AW-2 in the field, as data, with the Walkman from the first release
+// hanging off in it further back: pulled over, it takes you to the first
+// release itself.
 
 export const config = {
   players: [
     {
-      // The first release. Seen from here it is only the Walkman, off in
-      // the field; pulled over, the release itself takes over, as it was.
-      // Its tracks, videos and download live in one.js, unchanged.
+      // The first release. Here it is only the Walkman, off in the field,
+      // and a way there: pulled over, the page goes to the release itself.
       name: '1',
       kind: 'walkman',
+      link: 'https://art-world.github.io/artworld/',
       model: '../assets/models/walkman/model.gltf', // the release's own files
       scale: 5,              // 0.58 long
       rotation: [0, 0, 0],   // degrees, x y z: how it faces you when it is here

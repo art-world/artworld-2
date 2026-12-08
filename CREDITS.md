@@ -158,30 +158,14 @@ never sampled and shipping them cost 3.3MB for nothing.
 
 ## The first release, in players/
 
-`players/` holds both releases. Picking 1 runs release 1 as it was: its
-own script, ported into `players/src/one.js` with only the paths, the
-module wrapper and the switching changed.
+In `players/` the first release is a link: the Walkman floats in the field,
+and pulling it over goes to the release itself at
+https://art-world.github.io/artworld/. Nothing of it runs here.
 
 Walkman model: the files release 1 loads (`assets/model/model.gltf` in
 `art-world/artworld`), copied unchanged to `assets/models/walkman/`. It is
 a Sketchfab download (its root node is `Sketchfab_model`). The author and
 licence are not recorded in release 1. **Check before commercial use.**
-
-`assets/env/little_paris_under_tower_1k.hdr`: release 1's environment
-map, copied unchanged. It is from Poly Haven, CC0.
-
-`assets/audio/ARTWORLD - M4 _ ALPINA.zip`: release 1's download, copied
-unchanged. The Walkman's case still downloads it.
-
-The videos on the Walkman's screen stream from Cloudflare Stream, as they
-do on release 1. They exist nowhere else yet, so this is the one runtime
-dependency outside this repo. Export them into `assets/` to close it.
-
-hls.js 1.5.17 (`vendor/hls/`), Apache 2.0, licence alongside. Release 1
-loads `hls.js@latest` from jsDelivr; this pins it locally.
-
-Satoshi (`vendor/fonts/Satoshi-Variable.ttf`) by Indian Type Foundry,
-from Fontshare, free for commercial use. Release 1's typeface.
 
 The belly, samba and twerk dancers above also cross the field in
 `players/`, loaded from `warehouse/assets/models/` rather than copied.
