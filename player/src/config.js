@@ -13,7 +13,7 @@ export const config = {
   buy: 'https://art-world.bandcamp.com/album/m4-alpina',
 
   device: {
-    model: '../assets/models/aw2.glb',
+    model: '../assets/models/aw2-glass.glb', // the solid one, glass top, no disc
     scale: 5,              // 0.67 across
     position: [0, -0.104, 0], // centred on its middle, not its base
     yaw: 70,               // keys toward you, a little to the left

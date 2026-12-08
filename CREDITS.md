@@ -62,6 +62,10 @@ large, soft splats, and each took it out.
 in the underbridge world. Its source is `models/aw2-cutout.glb` from the
 `aw2-viewer` package: the version with the disc showing through the top,
 chosen over the glass-only one because the disc turns while music plays.
+`assets/models/aw2-glass.glb` is the other version from the same package,
+`models/aw2-glass.glb`: the solid top, no disc. The player page uses it.
+Baked the same way, 11.6MB down to 2.6MB.
+
 Designed and modelled by ARTWORLD with Claude (Anthropic), so there is no
 licence to chase. The music stays 100% human-made; this is asset work.
 
