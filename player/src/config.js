@@ -4,13 +4,28 @@ export const config = {
   // Key 1 plays the first, key 2 the second, and so on. The AW-2 has four
   // keys, so only the first four here are reachable.
   tracks: [
-    { title: '23', src: '../warehouse/assets/audio/23.m4a' },
-    { title: '27', src: '../warehouse/assets/audio/27.m4a' },
-    { title: '38', src: '../warehouse/assets/audio/38.m4a' },
-    { title: '40', src: '../warehouse/assets/audio/40.m4a' },
+    { title: '23', src: '../warehouse/assets/audio/23.m4a', field: 'warp' },
+    { title: '27', src: '../warehouse/assets/audio/27.m4a', field: 'fracture' },
+    { title: '38', src: '../warehouse/assets/audio/38.m4a', field: 'tunnel' },
+    { title: '40', src: '../warehouse/assets/audio/40.m4a', field: 'bodies' },
   ],
 
   buy: 'https://art-world.bandcamp.com/album/m4-alpina',
+
+  // The field behind it and the grade over everything, as in the
+  // underbridge world. `field` on each track names its shader.
+  field: {
+    gain: 0.35,            // quieter than underbridge: here it is a backdrop
+    flow: 0.08,
+    detail: 0.2,
+  },
+  grade: {
+    contrast: 1.24,
+    lift: -0.015,
+    grain: 0.055,
+    vignette: 1.2,
+    scanline: 0.03,
+  },
 
   device: {
     model: '../assets/models/aw2-glass.glb', // the solid one, glass top, no disc

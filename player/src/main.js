@@ -9,6 +9,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { config } from './config.js';
 import { createDevice } from './device.js';
+import { createGrade } from './grade.js';
+import { skyFragment, skyVertex } from './shaders.js';
 
 const canvas = document.getElementById('view');
 const hint = document.getElementById('hint');
@@ -18,14 +20,51 @@ const seekEl = document.getElementById('seek');
 const timeEl = document.getElementById('time');
 document.getElementById('buy').href = config.buy;
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 // The AW-2's materials tone map and encode in their own shaders (see
 // device.js), so the renderer adds nothing on top.
 renderer.toneMapping = THREE.NoToneMapping;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(config.view.fov, 1, 0.01, 50);
+scene.background = new THREE.Color(0x000000);
+const camera = new THREE.PerspectiveCamera(config.view.fov, 1, 0.01, 500);
+
+// Everything is drawn into the grade's target and comes out grey.
+const grade = createGrade(renderer, config.grade);
+
+// The field, as in underbridge, held at a steady level: nothing here
+// listens to the music, so it moves on its own.
+const field = {
+  uTime:   { value: 0 },
+  uLevel:  { value: 0.2 },
+  uBass:   { value: 0.2 },
+  uTreble: { value: 0.15 },
+  uHit:    { value: 0 },
+  uGain:   { value: config.field.gain },
+  uLook:   { value: new THREE.Vector3(0, 0, -1) },
+  uReach:  { value: 0 },
+  uFlow:   { value: config.field.flow },
+  uDetail: { value: config.field.detail },
+  uOrigin: { value: new THREE.Vector2() },
+};
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(200, 48, 32),
+  new THREE.ShaderMaterial({
+    vertexShader: skyVertex,
+    fragmentShader: skyFragment(config.tracks[0].field),
+    uniforms: field,
+    side: THREE.BackSide,
+    depthWrite: false,
+    toneMapped: false,
+  })
+);
+sky.frustumCulled = false;
+scene.add(sky);
+function setField(name){
+  sky.material.fragmentShader = skyFragment(name);
+  sky.material.needsUpdate = true;
+}
 
 // What the visitor turns. The AW-2 sits inside it at its own fixed angle.
 const pivot = new THREE.Group();
@@ -67,6 +106,7 @@ function select(i){
     return;
   }
   current = i;
+  if (config.tracks[i].field) setField(config.tracks[i].field);
   audio.src = config.tracks[i].src;
   audio.play().catch(() => {});
   titleEl.textContent = config.tracks[i].title;
@@ -219,6 +259,7 @@ function resize(){
   renderer.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  grade.setSize(w, h);
   // Far enough back that it fits the narrower side of the screen.
   const half = Math.tan(THREE.MathUtils.degToRad(config.view.fov / 2));
   fitted = config.view.fit / (2 * half * Math.min(1, camera.aspect));
@@ -246,6 +287,8 @@ function frame(){
   distance += (fitted * zoom - distance) * 0.12;
   camera.position.set(0, 0, distance);
   camera.lookAt(0, 0, 0);
+  sky.position.copy(camera.position);
+  field.uTime.value = time;
 
   if (device) device.update(time, current >= 0 && !audio.paused);
 
@@ -254,7 +297,10 @@ function frame(){
     timeEl.textContent = fmt(audio.currentTime);
   }
 
+  renderer.setRenderTarget(grade.target);
+  renderer.clear();
   renderer.render(scene, camera);
+  grade.render(time, field.uLevel.value);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
