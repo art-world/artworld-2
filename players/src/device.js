@@ -1,6 +1,5 @@
 // The AW-2, on its own. Copied from the underbridge world and left as it
-// was there, so either can change without the other. The studio and the
-// display step are shared with the Walkman.
+// was there, so either can change without the other.
 //
 // The model is ARTWORLD's own: a body under a clear top, four keys, and in
 // this cut-out version the disc showing through, which turns while the
@@ -17,7 +16,7 @@
 
 import * as THREE from 'three';
 
-export function studio(renderer){
+function studio(renderer){
   const env = new THREE.Scene();
   env.add(new THREE.Mesh(
     new THREE.SphereGeometry(10, 32, 16),
@@ -52,7 +51,7 @@ export function studio(renderer){
 // display values straight into the grade's target, and Three leaves both
 // steps out whenever it draws into a target rather than the screen, tone
 // mapping functions and all, so they are brought in here.
-export function forDisplay(material){
+function forDisplay(material){
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader =
       '#ifndef TONE_MAPPING\n' + THREE.ShaderChunk.tonemapping_pars_fragment + '\n#endif\n' +

@@ -1,51 +1,37 @@
-// The AW-2 in the field, as data, with the Walkman from the first release
-// hanging off in it further back: pulled over, it takes you to the first
-// release itself.
+// The AW-2 in the field, as data. The first release is a link, top left:
+// nothing of it runs here.
 
 export const config = {
-  players: [
-    {
-      // The first release. Here it is only the Walkman, off in the field,
-      // and a way there: pulled over, the page goes to the release itself.
-      name: '1',
-      kind: 'walkman',
-      link: 'https://art-world.github.io/artworld/',
-      model: '../assets/models/walkman/model.gltf', // the release's own files
-      scale: 5,              // 0.58 long
-      rotation: [0, 0, 0],   // degrees, x y z: how it faces you when it is here
-      reflection: 1.6,
-      light: 2.4,
-    },
-    {
-      name: '2',
-      kind: 'aw2',
-      model: '../assets/models/aw2-glass.glb', // the solid one, glass top, no disc
-      scale: 5,              // 0.67 across
-      position: [0, -0.104, 0], // centred on its middle, not its base
-      yaw: 70,               // keys toward you, a little to the left
-      tilt: 0,
-      sway: 0, swayRate: 0, bob: 0,
-      reflection: 1.6,
-      light: 2.4,
-      discSpeed: 1,
-      discEase: 0.8,
-      start: { pitch: 0.75, yaw: 0, roll: 0 }, // face tipped toward you
-      hint: 'press a key',
-      // Key 1 plays the first, key 2 the second, and so on. Four keys, so
-      // only the first four here are reachable. `field` names the shader
-      // behind it while that one plays.
-      tracks: [
-        { title: '23', src: '../warehouse/assets/audio/23.m4a', field: 'warp' },
-        { title: '27', src: '../warehouse/assets/audio/27.m4a', field: 'fracture' },
-        { title: '38', src: '../warehouse/assets/audio/38.m4a', field: 'tunnel' },
-        { title: '40', src: '../warehouse/assets/audio/40.m4a', field: 'bodies' },
-      ],
-      buy: 'https://art-world.bandcamp.com/album/m4-alpina',
-    },
+  // Top left: where you are, and plain links to the other releases.
+  releases: [
+    { name: '1', link: 'https://art-world.github.io/artworld/' },
+    { name: '2' },
   ],
 
-  // Which one is here when you arrive, by its place in the list above.
-  first: 1,
+  device: {
+    model: '../assets/models/aw2-glass.glb', // the solid one, glass top, no disc
+    scale: 5,              // 0.67 across
+    position: [0, -0.104, 0], // centred on its middle, not its base
+    yaw: 70,               // keys toward you, a little to the left
+    tilt: 0,
+    sway: 0, swayRate: 0, bob: 0,
+    reflection: 1.6,
+    light: 2.4,
+    discSpeed: 1,
+    discEase: 0.8,
+    start: { pitch: 0.75, yaw: 0, roll: 0 }, // face tipped toward you
+    hint: 'press a key',
+    // Key 1 plays the first, key 2 the second, and so on. Four keys, so
+    // only the first four here are reachable. `field` names the shader
+    // behind it while that one plays.
+    tracks: [
+      { title: '23', src: '../warehouse/assets/audio/23.m4a', field: 'warp' },
+      { title: '27', src: '../warehouse/assets/audio/27.m4a', field: 'fracture' },
+      { title: '38', src: '../warehouse/assets/audio/38.m4a', field: 'tunnel' },
+      { title: '40', src: '../warehouse/assets/audio/40.m4a', field: 'bodies' },
+    ],
+    buy: 'https://art-world.bandcamp.com/album/m4-alpina',
+  },
 
   // The field behind it, as in the player. Dark when you arrive; it
   // comes up with the first key.
@@ -81,20 +67,8 @@ export const config = {
     scanline: 0.03,
   },
 
-  // Where the one that is here hangs.
+  // Where the AW-2 hangs.
   at: [0, 0, 0],
-
-  // Where the other one waits: off behind it and up, small in the field
-  // as you arrive. It turns over slowly and wanders a little.
-  away: {
-    at: [-0.8, 1.3, -8],
-    wander: 0.25,          // metres
-    spin: 0.12,            // radians a second
-  },
-
-  // Swapping them over, in seconds: the one that is here goes first, and
-  // the other only sets off once it has gone.
-  swap: { leave: 1.4, arrive: 1.8 },
 
   view: {
     // The camera starts out straight in front of it.

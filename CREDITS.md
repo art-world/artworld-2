@@ -158,14 +158,8 @@ never sampled and shipping them cost 3.3MB for nothing.
 
 ## The first release, in players/
 
-In `players/` the first release is a link: the Walkman floats in the field,
-and pulling it over goes to the release itself at
-https://art-world.github.io/artworld/. Nothing of it runs here.
-
-Walkman model: the files release 1 loads (`assets/model/model.gltf` in
-`art-world/artworld`), copied unchanged to `assets/models/walkman/`. It is
-a Sketchfab download (its root node is `Sketchfab_model`). The author and
-licence are not recorded in release 1. **Check before commercial use.**
+In `players/` the first release is only a link, top left, to
+https://art-world.github.io/artworld/. Nothing of it is copied or runs here.
 
 The belly, samba and twerk dancers above also cross the field in
 `players/`, loaded from `warehouse/assets/models/` rather than copied.
