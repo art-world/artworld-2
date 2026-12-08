@@ -48,12 +48,31 @@ export const config = {
   // Which one is here when you arrive, by its place in the list above.
   first: 1,
 
-  // The field behind it, as in the player.
+  // The field behind it, as in the player. Dark when you arrive; it
+  // comes up with the first key.
   field: {
     first: 'warp',         // before anything has played
     gain: 0.35,
     flow: 0.08,
     detail: 0.2,
+    fade: 1.5,             // seconds to come up once the first key is pressed
+  },
+  // Figures crossing far off in the field once it is up: the warehouse's
+  // dancers, each dancing its own clip. See CREDITS.md.
+  dancers: {
+    models: [
+      '../warehouse/assets/models/belly/scene.gltf',
+      '../warehouse/assets/models/samba/scene.gltf',
+      '../warehouse/assets/models/twerk/scene.gltf',
+    ],
+    first: 3,              // seconds after the field is up before the first
+    every: [5, 14],        // seconds between one setting off and the next
+    distance: 22,          // metres behind the player
+    width: 9,              // metres either side they start and finish
+    height: [-3, 0.5],     // metres from the player's level, where they cross
+    speed: 0.55,           // metres a second, give or take
+    scale: 1.6,            // metres tall, give or take
+    brightness: 0.5,
   },
   grade: {
     contrast: 1.24,

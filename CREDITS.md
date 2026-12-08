@@ -182,3 +182,6 @@ loads `hls.js@latest` from jsDelivr; this pins it locally.
 
 Satoshi (`vendor/fonts/Satoshi-Variable.ttf`) by Indian Type Foundry,
 from Fontshare, free for commercial use. Release 1's typeface.
+
+The belly, samba and twerk dancers above also cross the field in
+`players/`, loaded from `warehouse/assets/models/` rather than copied.

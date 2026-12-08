@@ -16,6 +16,7 @@ import { config } from './config.js';
 import { createDevice } from './device.js';
 import { createWalkman } from './walkman.js';
 import { createOne } from './one.js';
+import { createDancers } from './dancers.js';
 import { createGrade } from './grade.js';
 import { skyFragment, skyVertex } from './shaders.js';
 
@@ -55,7 +56,7 @@ const field = {
   uBass:   { value: 0.2 },
   uTreble: { value: 0.15 },
   uHit:    { value: 0 },
-  uGain:   { value: config.field.gain },
+  uGain:   { value: 0 },          // dark until a key is pressed
   uLook:   { value: new THREE.Vector3(0, 0, -1) },
   uReach:  { value: 0 },
   uFlow:   { value: config.field.flow },
@@ -102,6 +103,9 @@ let away = false;               // true while the first release is shown
 
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
+
+// Figures crossing far off in the field, once it has come up.
+const dancers = createDancers(scene, loader, config.dancers);
 for (const p of players){
   loader.loadAsync(p.cfg.model).then((gltf) => {
     p.device = p.cfg.kind === 'walkman'
@@ -200,8 +204,14 @@ function count(){
   return p.cfg.kind === 'aw2' ? Math.min(4, p.cfg.tracks.length) : 0;
 }
 
+// The field is dark until the first key, then comes up with the music.
+// It goes dark again whenever the music is stopped by a switch.
+let lit = 0;                    // 0 dark, 1 up
+let lighting = false;
+
 function select(i){
   if (swap || i < 0 || i >= count()) return;
+  lighting = true;
   if (i === current){
     audio.currentTime = 0;
     audio.play().catch(() => {});
@@ -218,6 +228,8 @@ function select(i){
 }
 
 function stop(){
+  lighting = false;
+  lit = 0;
   audio.pause();
   audio.removeAttribute('src');
   audio.load();
@@ -361,7 +373,7 @@ function target(x, y){
   for (const o of players){
     if (o.i === here || !o.device) continue;
     // Generous: it is small and far off.
-    box.setFromObject(o.holder).expandByScalar(0.25);
+    box.setFromObject(o.holder).expandByScalar(0.08);
     if (raycaster.ray.intersectsBox(box)) return { pull: o.i };
   }
   return null;
@@ -429,6 +441,9 @@ function frame(){
   camera.lookAt(AT);
   sky.position.copy(camera.position);
   field.uTime.value = time;
+  if (lighting && lit < 1) lit = Math.min(1, lit + dt / config.field.fade);
+  field.uGain.value = config.field.gain * lit * lit * (3 - 2 * lit);
+  dancers.update(dt, lighting && lit >= 1, camera, AT);
 
   for (const p of players){
     place(p, time);
