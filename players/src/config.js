@@ -17,6 +17,14 @@ export const config = {
     sway: 0, swayRate: 0, bob: 0,
     reflection: 1.6,
     light: 2.4,
+    // Its own grade, after the photographs: low, mostly grey, cool in the
+    // shadows. Multipliers on the colour, shadow and light.
+    look: {
+      exposure: 0.42,
+      saturation: 0.25,
+      shadow: [0.95, 0.99, 1.03],
+      light: [1.02, 1.0, 0.98],
+    },
     discSpeed: 1,
     discEase: 0.8,
     start: { pitch: 0.75, yaw: 0, roll: 0 }, // face tipped toward you
@@ -79,6 +87,7 @@ export const config = {
     low: 0.5,
   },
   grade: {
+    colour: 1,             // how much colour gets through; only the AW-2 has any
     contrast: 1.24,
     lift: -0.015,
     grain: 0.055,

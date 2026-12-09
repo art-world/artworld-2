@@ -51,12 +51,22 @@ function studio(renderer){
 // display values straight into the grade's target, and Three leaves both
 // steps out whenever it draws into a target rather than the screen, tone
 // mapping functions and all, so they are brought in here.
-function forDisplay(material){
+//
+// Then its own look, after the photographs of the real one: exposed low,
+// colour drawn mostly out, shadows cool and the light a little warm.
+function forDisplay(material, look){
+  const W = 'vec3(0.2126, 0.7152, 0.0722)';
+  const v3 = (a) => `vec3(${a.map((n) => n.toFixed(4)).join(', ')})`;
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader =
       '#ifndef TONE_MAPPING\n' + THREE.ShaderChunk.tonemapping_pars_fragment + '\n#endif\n' +
       shader.fragmentShader
-      .replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = AgXToneMapping( gl_FragColor.rgb );')
+      .replace('#include <tonemapping_fragment>', [
+        `gl_FragColor.rgb = AgXToneMapping( gl_FragColor.rgb * ${look.exposure.toFixed(4)} );`,
+        `float lookL = dot( gl_FragColor.rgb, ${W} );`,
+        `gl_FragColor.rgb = mix( vec3( lookL ), gl_FragColor.rgb, ${look.saturation.toFixed(4)} );`,
+        `gl_FragColor.rgb *= mix( ${v3(look.shadow)}, ${v3(look.light)}, smoothstep( 0.0, 0.35, lookL ) );`,
+      ].join('\n'))
       .replace('#include <colorspace_fragment>', 'gl_FragColor = sRGBTransferOETF( gl_FragColor );');
   };
   material.needsUpdate = true;
@@ -75,7 +85,7 @@ export function createDevice(gltf, cfg, renderer){
       for (const slot of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']){
         if (material[slot]) material[slot].anisotropy = anisotropy;
       }
-      forDisplay(material);
+      forDisplay(material, cfg.look);
     }
   });
 

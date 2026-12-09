@@ -21,7 +21,9 @@ function forDisplay(material, opacity){
       'uniform float uFade;\n' +
       shader.fragmentShader
       .replace('#include <colorspace_fragment>',
-        'gl_FragColor = sRGBTransferOETF( gl_FragColor );\n\tgl_FragColor.a *= uFade;');
+        'gl_FragColor = sRGBTransferOETF( gl_FragColor );\n\tgl_FragColor.a *= uFade;' +
+        // Grey, like everything in the field but the AW-2.
+        '\n\tgl_FragColor.rgb = vec3( dot( gl_FragColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) );');
   };
   material.needsUpdate = true;
 }

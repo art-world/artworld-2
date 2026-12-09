@@ -1,6 +1,7 @@
 // Final pass. The scene renders to a target, then this draws it back as a
 // single fullscreen triangle: desaturate, crush, grain, vignette, scan.
-// Nothing reaches the canvas in colour.
+// Nothing reaches the canvas in colour but what is let
+// through, and only the AW-2 has any.
 
 import * as THREE from 'three';
 
@@ -24,6 +25,7 @@ uniform float uGrain;
 uniform float uVignette;
 uniform float uScanline;
 uniform float uLevel;
+uniform float uColour;
 
 varying vec2 vUv;
 
@@ -36,8 +38,10 @@ float hash(vec2 p){
 void main(){
   vec3 src = texture2D(tScene, vUv).rgb;
 
-  // Luminance. Anything that got in with colour leaves without it.
-  float v = dot(src, vec3(0.2126, 0.7152, 0.0722));
+  // Luminance, and as much of the colour as is let through. The field is
+  // grey already; only the AW-2 has any colour to keep.
+  const vec3 W = vec3(0.2126, 0.7152, 0.0722);
+  vec3 v = mix(vec3(dot(src, W)), src, uColour);
 
   v = (v - 0.5) * uContrast + 0.5 + uLift;
 
@@ -51,9 +55,9 @@ void main(){
 
   // Grain, heavier in the shadows where banding would otherwise show.
   float g = hash(vUv * uRes + fract(uTime) * 137.0) - 0.5;
-  v += g * uGrain * (1.25 - v);
+  v += g * uGrain * (1.25 - dot(v, W));
 
-  gl_FragColor = vec4(vec3(clamp(v, 0.0, 1.0)), 1.0);
+  gl_FragColor = vec4(clamp(v, 0.0, 1.0), 1.0);
 }
 `;
 
@@ -79,6 +83,7 @@ export function createGrade(renderer, settings){
     uVignette: { value: settings.vignette },
     uScanline: { value: settings.scanline },
     uLevel:    { value: 0 },
+    uColour:   { value: settings.colour ?? 0 },
   };
 
   // One oversized triangle, no attributes beyond position and uv.
