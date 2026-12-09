@@ -24,7 +24,7 @@ const timeEl = document.getElementById('time');
 document.getElementById('buy').href = config.device.buy;
 const pickEl = document.getElementById('pick');
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 // The AW-2's materials tone map and encode in their own shaders (see
 // device.js), so the renderer adds nothing on top.
@@ -275,13 +275,58 @@ function target(x, y){
 }
 
 // ------------------------------------------------------------------ frame
+// The field is the expensive part and it runs on every pixel, so a laptop
+// screen costs several times what a phone does. The scene is drawn at no
+// more than quality.pixels, then lower if frames run long.
+const q = config.quality;
+const pace = {
+  top: 1, low: 0.5, scale: 1,
+  sum: 0, n: 0, wait: 2, good: 0, before: 0,
+};
+
+function scaled(){
+  grade.setSize(window.innerWidth, window.innerHeight, pace.scale);
+}
+
+function measure(raw){
+  if (pace.wait > 0){ pace.wait -= raw; return; }
+  if (raw > 0.1) return;                   // a load or a hidden tab, not the pace
+  pace.sum += raw; pace.n++;
+  if (pace.sum < 1) return;
+  const avg = pace.sum / pace.n;
+  pace.sum = pace.n = 0;
+
+  if (pace.before && avg > pace.before * 0.92){
+    // Dropped and nothing changed: the screen is holding the pace, not the
+    // field. Go no lower.
+    pace.low = pace.scale;
+  }
+  pace.before = 0;
+
+  if (avg > 1 / 40 && pace.scale > pace.low){
+    pace.before = avg;
+    pace.scale = Math.max(pace.low, pace.scale * 0.85);
+    pace.good = 0;
+    scaled();
+  } else if (avg < 1 / 55 && pace.scale < pace.top && ++pace.good >= 3){
+    pace.scale = Math.min(pace.top, pace.scale * 1.08);
+    pace.good = 0;
+    scaled();
+  }
+}
+
 let fitted = 2;
 function resize(){
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  grade.setSize(w, h);
+  const dpr = renderer.getPixelRatio();
+  pace.top = Math.min(1, Math.sqrt(q.pixels / (w * h * dpr * dpr)));
+  pace.low = pace.top * q.low;
+  pace.scale = Math.min(pace.scale, pace.top);
+  if (pace.scale < pace.low) pace.scale = pace.low;
+  scaled();
   // Far enough back that the player fits the narrower side of the screen.
   const half = Math.tan(THREE.MathUtils.degToRad(v.fov / 2));
   fitted = v.fit / (2 * half * Math.min(1, camera.aspect));
@@ -296,8 +341,10 @@ let lastTime = 0;
 function frame(){
   requestAnimationFrame(frame);
   const time = clock.getElapsedTime();
-  const dt = Math.min(0.1, time - lastTime);
+  const raw = time - lastTime;
+  const dt = Math.min(0.1, raw);
   lastTime = time;
+  measure(raw);
 
   if (pointers.size === 0){
     // A flick keeps going for a moment, then settles.

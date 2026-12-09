@@ -71,6 +71,13 @@ export const config = {
     spin: 0.08,            // radians a second, turning as it goes
     opacity: 0.45,
   },
+  // How many pixels the scene is drawn at. A large screen is drawn at
+  // fewer than it has and stretched; a slow machine drops lower still, down
+  // to \`low\` of that, and climbs back when it can.
+  quality: {
+    pixels: 1.6e6,
+    low: 0.5,
+  },
   grade: {
     contrast: 1.24,
     lift: -0.015,

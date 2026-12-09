@@ -102,9 +102,12 @@ export function createGrade(renderer, settings){
 
   return {
     target,
-    setSize(w, h){
+    // The scene is drawn at a share of the screen's pixels and stretched
+    // back up here. Grain and scanlines stay on the screen's own pixels.
+    setSize(w, h, scale = 1){
       const dpr = renderer.getPixelRatio();
-      target.setSize(w * dpr, h * dpr);
+      target.setSize(Math.max(1, Math.round(w * dpr * scale)),
+                     Math.max(1, Math.round(h * dpr * scale)));
       uniforms.uRes.value.set(w * dpr, h * dpr);
     },
     render(time, level){
