@@ -12,7 +12,7 @@ export const config = {
     model: '../assets/models/aw2-glass.glb', // the solid one, glass top, no disc
     scale: 5,              // 0.67 across
     position: [0, -0.104, 0], // centred on its middle, not its base
-    yaw: 70,               // keys toward you, a little to the left
+    yaw: 0,                // keys on the left, the name level
     tilt: 0,
     sway: 0, swayRate: 0, bob: 0,
     reflection: 1.6,
@@ -28,7 +28,7 @@ export const config = {
     led: 0.5,              // how bright the light on the playing key comes up
     discSpeed: 1,
     discEase: 0.8,
-    start: { pitch: 0.75, yaw: 0, roll: 0 }, // face tipped toward you
+    start: { pitch: 0, yaw: 0, roll: 0 }, // upright: the camera looks down instead
     hint: 'press a key',
     // Key 1 plays the first, key 2 the second, and so on. Four keys, so
     // only the first four here are reachable. `field` names the shader
@@ -101,7 +101,7 @@ export const config = {
 
   view: {
     // The camera starts out straight in front of it.
-    from: [0, 0, 1],
+    from: [0, 0.68, 0.73], // above and in front, so the orbit turns about its own axis
     fov: 30,
     fit: 0.8,              // how much of the narrower side the player fills
                            // to begin with, in metres
