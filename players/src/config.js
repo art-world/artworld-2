@@ -63,7 +63,7 @@ export const config = {
   // AW-2 and out above you, or into it. Never with the dancers. Rare on
   // purpose. See CREDITS.md for the model.
   booth: {
-    model: '../assets/models/booth.glb',
+    model: '../assets/models/kiosk.glb',
     first: 40,             // seconds of field before it can first come
     every: [60, 140],      // seconds between one pass and the next being due
     time: [18, 30],        // seconds a pass takes

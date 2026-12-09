@@ -4,8 +4,8 @@
 // the dancers are crossing: when it is due, no more of them set off, and it
 // goes once the last has gone.
 //
-// It is the booth from the booth world: one fused, unlit scan. Unlit, so
-// it only needs encoding for display (Three leaves that out when drawing
+// It is the kiosk from the inside world, ARTWORLD's own scan, drawn unlit
+// from its texture. Unlit, so it only needs encoding for display (Three leaves that out when drawing
 // into the grade's target), and it fades in and out rather than appearing.
 //
 // Loaded only once it is wanted, so it costs nothing on arrival.
@@ -49,7 +49,13 @@ export function createBooth(scene, loader, cfg){
       root.traverse((o) => {
         if (!o.isMesh) return;
         o.frustumCulled = false;
-        for (const m of [].concat(o.material)) forDisplay(m, opacity);
+        // The scan's colour is its light: drawn flat from its texture.
+        const flat = new THREE.MeshBasicMaterial({
+          map: o.material.map, side: THREE.DoubleSide,
+        });
+        o.material.dispose();
+        o.material = flat;
+        forDisplay(flat, opacity);
       });
       holder = new THREE.Group();
       const unit = new THREE.Group();

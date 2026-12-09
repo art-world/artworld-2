@@ -164,5 +164,6 @@ https://art-world.github.io/artworld/. Nothing of it is copied or runs here.
 The belly, samba and twerk dancers above also cross the field in
 `players/`, loaded from `warehouse/assets/models/` rather than copied.
 
-The phone booth (`assets/models/booth.glb`, see Booth model above) also
-comes through the field in `players/` now and then. Same licence question.
+The kiosk scan (`assets/models/kiosk.glb`, see Kiosk scan above) also
+comes through the field in `players/` now and then. ARTWORLD's own scan, so
+nothing to chase.
