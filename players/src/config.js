@@ -25,6 +25,7 @@ export const config = {
       shadow: [0.95, 0.99, 1.03],
       light: [1.02, 1.0, 0.98],
     },
+    led: 0.5,              // how bright the light on the playing key comes up
     discSpeed: 1,
     discEase: 0.8,
     start: { pitch: 0.75, yaw: 0, roll: 0 }, // face tipped toward you

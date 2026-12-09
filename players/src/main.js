@@ -371,7 +371,7 @@ function frame(){
   dancers.update(dt, up && !booth.busy() && !booth.due(), camera, AT);
   booth.update(dt, up, !dancers.busy(), camera, AT);
 
-  if (device) device.update(time, current >= 0 && !audio.paused);
+  if (device) device.update(time, current >= 0 && !audio.paused, current + 1);
 
   if (!seeking && audio.duration){
     seekEl.value = String(Math.round(audio.currentTime / audio.duration * 1000));
