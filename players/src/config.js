@@ -59,6 +59,18 @@ export const config = {
     scale: 1.6,            // metres tall, give or take
     brightness: 0.5,
   },
+  // Now and then the phone booth comes through: across far off, over the
+  // AW-2 and out above you, or into it. Never with the dancers. Rare on
+  // purpose. See CREDITS.md for the model.
+  booth: {
+    model: '../assets/models/booth.glb',
+    first: 40,             // seconds of field before it can first come
+    every: [60, 140],      // seconds between one pass and the next being due
+    time: [18, 30],        // seconds a pass takes
+    height: 2.2,           // metres
+    spin: 0.08,            // radians a second, turning as it goes
+    opacity: 0.45,
+  },
   grade: {
     contrast: 1.24,
     lift: -0.015,

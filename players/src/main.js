@@ -11,6 +11,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { config } from './config.js';
 import { createDevice } from './device.js';
 import { createDancers } from './dancers.js';
+import { createBooth } from './booth.js';
 import { createGrade } from './grade.js';
 import { skyFragment, skyVertex } from './shaders.js';
 
@@ -91,6 +92,8 @@ loader.setMeshoptDecoder(MeshoptDecoder);
 
 // Figures crossing far off in the field, once it has come up.
 const dancers = createDancers(scene, loader, config.dancers);
+// And now and then, never with them, the phone booth.
+const booth = createBooth(scene, loader, config.booth);
 
 loader.loadAsync(config.device.model).then((gltf) => {
   device = createDevice(gltf, config.device, renderer);
@@ -317,7 +320,9 @@ function frame(){
   field.uTime.value = time;
   if (lighting && lit < 1) lit = Math.min(1, lit + dt / config.field.fade);
   field.uGain.value = config.field.gain * lit * lit * (3 - 2 * lit);
-  dancers.update(dt, lighting && lit >= 1, camera, AT);
+  const up = lighting && lit >= 1;
+  dancers.update(dt, up && !booth.busy() && !booth.due(), camera, AT);
+  booth.update(dt, up, !dancers.busy(), camera, AT);
 
   if (device) device.update(time, current >= 0 && !audio.paused);
 

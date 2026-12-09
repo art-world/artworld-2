@@ -2,6 +2,7 @@
 // dancers, each still dancing its own clip, carried slowly across from one
 // side to the other at a height and pace of its own. Few, and not often:
 // one sets off now and then, at random, and never more than one of each.
+// They hold back while the phone booth comes through (see booth.js).
 //
 // Lit only at the rim, added onto the field rather than drawn over it, so
 // they are hollow: the field shows through them and only their edges catch.
@@ -127,5 +128,5 @@ export function createDancers(scene, loader, cfg){
     if (free.length) setOff(free[Math.floor(Math.random() * free.length)], camera, centre);
   }
 
-  return { update };
+  return { update, busy: () => figures.some((f) => f.walking) };
 }
